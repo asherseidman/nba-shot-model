@@ -1,0 +1,24 @@
+# NBA Shot Model
+
+Solo, resume-quality NBA analytics project in Python by a CS and economics student at the University of Michigan who is still learning.
+
+## Project
+An expected-points model for NBA shots, built from shot location and shot type using nba_api. Then shrinkage-adjusted shot-making ratings per player (actual points minus expected points, with empirical Bayes shrinkage), tested for year-over-year stability. Then player clustering and similarity search, and eventually a Streamlit app.
+
+## Modeling rules
+- Baseline logistic regression, then LightGBM.
+- Validate with GroupKFold by GAME_ID plus a time-based holdout (train on earlier seasons, test on the latest).
+- Never use player ID as a feature.
+- Evaluate with log loss, Brier score, and calibration plots, and compare against a league-average baseline.
+- Only rank players with at least 300 FGA.
+- Known limitation: public shot data has no defender distance, so the model captures shot selection and location, not contest quality.
+
+## Workflow preferences
+- Explain what you do and why; the user is learning.
+- Show each command before running it.
+- Don't write large chunks of code without walking through them.
+- Do not run src/pull.py; the user runs it and reports back.
+
+## Layout
+- `src/` code, `data/raw` and `data/processed` (gitignored), `notebooks/`, `reports/`
+- Virtual environment: `.venv/`
