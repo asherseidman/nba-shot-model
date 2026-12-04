@@ -17,8 +17,11 @@ An expected-points model for NBA shots, built from shot location and shot type u
 - Explain what you do and why; the user is learning.
 - Show each command before running it.
 - Don't write large chunks of code without walking through them.
-- Do not run src/pull.py; the user runs it and reports back.
+- Run src/pull.py only when I ask.
 
 ## Layout
 - `src/` code, `data/raw` and `data/processed` (gitignored), `notebooks/`, `reports/`
 - Virtual environment: `.venv/`
+
+## Data rules
+- 2025-26 is the holdout season. 2026-27 is live and partial: never use it for training or validation metrics.
