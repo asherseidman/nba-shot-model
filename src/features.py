@@ -11,13 +11,15 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 SHOTS_PATH = PROJECT_ROOT / "data" / "processed" / "shots.parquet"
 
 
-def load_modeling_table(max_shot_distance=35) -> pd.DataFrame:
+def load_modeling_table(max_shot_distance=35, seasons=None) -> pd.DataFrame:
     """Completed-season shots, optionally capped at max_shot_distance feet.
 
     The cap applies identically to every season. None means no cap.
+    If seasons is given, only those seasons are read from disk.
     The live season is never returned.
     """
-    shots = pd.read_parquet(SHOTS_PATH)
+    filters = None if seasons is None else [("season", "in", list(seasons))]
+    shots = pd.read_parquet(SHOTS_PATH, filters=filters)
     shots = shots[shots["season"].astype(str) < LIVE_SEASON]
     if max_shot_distance is not None:
         shots = shots[shots["SHOT_DISTANCE"] <= max_shot_distance]
