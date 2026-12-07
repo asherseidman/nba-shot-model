@@ -34,5 +34,9 @@ An expected-points model for NBA shots, built from shot location and shot type u
 ## Open questions
 - ACTION_TYPE labels drift across seasons (plain "Jump Shot" falls from about 47% of shots in 2015-16 to 29% in 2025-26). Test its effect with an ablation at the modeling stage.
 
+## ACTION_TYPE rules
+- ACTION_TYPE veto rule, fixed before results: if the generic-label share differs between makes and misses by more than 2 percentage points in the same distance band in all three validation seasons (2022-23, 2023-24, 2024-25), exclude ACTION_TYPE from the rating model regardless of validation log loss.
+- Keyword grouping (fixed; the mapping is not to be changed after seeing validation scores). Case-insensitive, first match wins: Dunk -> dunk; Hook -> hook; Layup or Finger Roll -> layup; Step Back -> step_back; Pull -> pull_up; Floating -> floater; Fadeaway or Turnaround -> fadeaway; otherwise jump_shot. Separate is_bank flag for labels containing Bank.
+
 ## Code notes
 - Pandas groupby on category columns needs observed=True.
