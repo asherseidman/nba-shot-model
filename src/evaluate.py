@@ -98,10 +98,11 @@ def _is_season(label) -> bool:
     return bool(match) and (int(match[1]) + 1) % 100 == int(match[2])
 
 
-def time_split(seasons, holdout: str = HOLDOUT_SEASON):
+def time_split(seasons, holdout: str = HOLDOUT_SEASON, window: int = None):
     """Return (train_idx, test_idx) row positions for a season holdout.
 
-    Train is every season before the holdout. Later seasons are left out.
+    Train is every season before the holdout, or only the `window` seasons
+    just before it. Later seasons are left out.
     """
     seasons = pd.Series(seasons)
     # Only "YYYY-YY" labels are guaranteed to sort correctly as strings.
@@ -113,7 +114,13 @@ def time_split(seasons, holdout: str = HOLDOUT_SEASON):
     if holdout >= LIVE_SEASON:
         raise ValueError(f"{holdout} is the live season or later")
 
-    train_idx = np.flatnonzero(seasons < holdout)
+    is_train = seasons < holdout
+    if window is not None:
+        earlier = sorted(seasons[is_train].unique())
+        if not 1 <= window <= len(earlier):
+            raise ValueError(f"window must be 1 to {len(earlier)}, got {window}")
+        is_train = seasons.isin(earlier[-window:])
+    train_idx = np.flatnonzero(is_train)
     test_idx = np.flatnonzero(seasons == holdout)
     if len(test_idx) == 0:
         raise ValueError(f"no rows for holdout season {holdout}")

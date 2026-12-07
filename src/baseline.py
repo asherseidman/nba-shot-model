@@ -1,8 +1,9 @@
 """Compare untuned shot-make models.
 
 Usage:
-    python src/baseline.py          # validation: train through 2023-24, score 2024-25
-    python src/baseline.py --final  # final: train through 2024-25, score 2025-26
+    python src/baseline.py          # validation: train 2021-22 to 2023-24, score 2024-25
+    python src/baseline.py --final  # final: train 2022-23 to 2024-25, score 2025-26
+    python src/baseline.py --window 5  # train on the 5 seasons before the scored one
 """
 
 import argparse
@@ -27,6 +28,7 @@ from evaluate import (HOLDOUT_SEASON, calibration_table, plot_calibration,
 from features import build_features, load_modeling_table
 
 VALIDATION_SEASON = "2024-25"
+DEFAULT_WINDOW = 3  # see the window rule in CLAUDE.md
 REPORTS_DIR = Path(__file__).resolve().parent.parent / "reports"
 DISTANCE_SETTINGS = [35, None]
 COMMON_HOLDOUT_FEET = 35  # like-for-like: every model scored on these shots
@@ -65,11 +67,12 @@ def make_models() -> dict:
     }
 
 
-def run_setting(max_shot_distance, score_season):
+def run_setting(max_shot_distance, score_season, window):
     shots = load_modeling_table(max_shot_distance)
     X = build_features(shots)
     y = shots["SHOT_MADE_FLAG"]
-    train_idx, test_idx = time_split(shots["season"].astype(str), holdout=score_season)
+    train_idx, test_idx = time_split(shots["season"].astype(str),
+                                   holdout=score_season, window=window)
     y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
 
     # Model 0: every shot gets the training seasons' make rate.
@@ -100,7 +103,7 @@ def run_setting(max_shot_distance, score_season):
     ax = plot_calibration(calibration_table(y_test, preds[best]), label=best)
     ax.set_title(f"Calibration, {score_season} ({label})")
     suffix = "nocap" if max_shot_distance is None else f"max{max_shot_distance}"
-    out_path = REPORTS_DIR / f"calibration_{score_season}_{suffix}.png"
+    out_path = REPORTS_DIR / f"calibration_{score_season}_{suffix}_w{window}.png"
     ax.figure.savefig(out_path, dpi=150, bbox_inches="tight")
     plt.close(ax.figure)
     print(f"best: {best} -> {out_path}")
@@ -116,17 +119,25 @@ def run_setting(max_shot_distance, score_season):
     return like_rows
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description="Compare baseline shot models.")
     parser.add_argument("--final", action="store_true",
                         help=f"score {HOLDOUT_SEASON}; run once, at the end")
-    args = parser.parse_args()
+    parser.add_argument("--window", type=int, default=DEFAULT_WINDOW,
+                        help="train on this many seasons before the scored season")
+    return parser.parse_args(argv)
+
+
+def main():
+    args = parse_args()
     score_season = HOLDOUT_SEASON if args.final else VALIDATION_SEASON
+
+    print(f"training window: {args.window} season(s) before {score_season}")
 
     REPORTS_DIR.mkdir(exist_ok=True)
     like_rows = []
     for setting in DISTANCE_SETTINGS:
-        like_rows += run_setting(setting, score_season)
+        like_rows += run_setting(setting, score_season, args.window)
 
     like = pd.DataFrame(like_rows).sort_values(["model", "trained_with"])
     assert like["holdout_shots"].nunique() == 1, "scored shots differ between settings"

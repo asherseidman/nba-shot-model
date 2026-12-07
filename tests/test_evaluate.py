@@ -16,6 +16,7 @@ from sklearn.linear_model import LogisticRegression
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
 
+import baseline
 import evaluate
 
 
@@ -174,6 +175,37 @@ def test_time_split_validation_season_never_touches_2025_26():
     used = seasons[np.concatenate([train_idx, test_idx])]
     assert "2025-26" not in used
     assert "2026-27" not in used
+
+
+@pytest.mark.parametrize(
+    "holdout, expected_train",
+    [
+        ("2024-25", {"2021-22", "2022-23", "2023-24"}),
+        ("2025-26", {"2022-23", "2023-24", "2024-25"}),
+    ],
+)
+def test_time_split_window_keeps_only_the_seasons_just_before(holdout, expected_train):
+    labels = [f"{year}-{(year + 1) % 100:02d}" for year in range(2015, 2027)]
+    seasons = np.random.default_rng(0).permutation(np.repeat(labels, 20))
+
+    train_idx, test_idx = evaluate.time_split(seasons, holdout=holdout, window=3)
+
+    assert set(seasons[train_idx]) == expected_train
+    assert set(seasons[test_idx]) == {holdout}
+
+
+@pytest.mark.parametrize("window", [0, -1, 3])
+def test_time_split_rejects_a_window_it_cannot_fill(window):
+    with pytest.raises(ValueError, match="window must be"):
+        evaluate.time_split(["2022-23", "2023-24", "2024-25"],
+                            holdout="2024-25", window=window)
+
+
+def test_baseline_defaults_to_window_3_and_validation():
+    args = baseline.parse_args([])
+
+    assert args.window == 3
+    assert not args.final
 
 
 @pytest.mark.parametrize(
