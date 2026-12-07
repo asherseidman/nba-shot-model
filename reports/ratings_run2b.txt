@@ -1,0 +1,97 @@
+primary 10 ft: calibration slopes 0.942 to 0.979; no recalibration
+
+(a) Reliability in matching units: half r vs implied half; spearman_brown vs implied full
+ season  half r  implied half  spearman_brown  implied full    gap  null percentile  two-sided p
+2017-18   0.373         0.424           0.543         0.595 -0.119           77.300        0.454
+2018-19   0.396         0.381           0.567         0.551 -0.187           25.800        0.516
+2019-20   0.354         0.331           0.523         0.498 -0.192           23.600        0.472
+2020-21   0.330         0.429           0.496         0.601 -0.068           92.800        0.144
+2021-22   0.352         0.379           0.521         0.548 -0.141           59.300        0.814
+2022-23   0.411         0.385           0.583         0.555 -0.197           21.700        0.434
+2023-24   0.453         0.358           0.624         0.526 -0.265            2.600        0.052
+2024-25   0.418         0.394           0.590         0.565 -0.195           23.000        0.460
+
+(b) Pair counts by first season of the pair
+group    excluded  movers  stayers  total
+pair                                     
+2017-18        26      10       80    116
+2018-19        16      26       55     97
+2019-20        16      18       71    105
+2020-21        17      15       76    108
+2021-22        27      16       79    122
+2022-23        24      19       78    121
+2023-24        20      18       87    125
+total         146     122      526    794
+
+stayers: 526 pairs, 209 players | movers: 122 pairs, 89 players | all pairs: 794 pairs, 244 players
+                            estimate  ci_low  ci_high
+stayers          r raw         0.558   0.481    0.623
+                 r shrunk      0.573   0.493    0.641
+                 cov/tau^2     0.956   0.798    1.117
+movers           r raw         0.496   0.282    0.659
+                 r shrunk      0.526   0.314    0.681
+                 cov/tau^2     0.945   0.478    1.346
+all pairs        r raw         0.547   0.478    0.612
+                 r shrunk      0.565   0.494    0.629
+                 cov/tau^2     0.962   0.854    1.083
+movers - stayers r raw        -0.061  -0.273    0.106
+                 r shrunk     -0.047  -0.250    0.114
+                 cov/tau^2    -0.011  -0.534    0.442
+
+8 ft cutoff: calibration slopes 0.946 to 0.982; no recalibration
+
+(c) 8 ft cutoff vs primary, players with >= 300 shots under both
+ season  players  spearman  abs diff/100  tau primary  tau variant
+2017-18      165    0.9903        0.4609       6.9992       6.8879
+2018-19      157    0.9883        0.5011       6.4583       6.4809
+2019-20      141    0.9831        0.5068       6.0467       5.8700
+2020-21      143    0.9876        0.6420       7.5728       7.5906
+2021-22      158    0.9897        0.5527       6.4675       6.5664
+2022-23      162    0.9905        0.5363       6.6733       6.8197
+2023-24      156    0.9876        0.5842       6.2133       6.3825
+2024-25      168    0.9908        0.5675       6.9712       7.0148
+mean spearman 0.9885 | mean abs diff/100 0.5439
+ comparison   model  pairs  pooled tau  r raw  r shrunk
+8 ft cutoff primary    794       6.687  0.547     0.565
+8 ft cutoff variant    794       6.716  0.561     0.579
+12 ft cutoff: calibration slopes 0.954 to 0.975; no recalibration
+
+(c) 12 ft cutoff vs primary, players with >= 300 shots under both
+ season  players  spearman  abs diff/100  tau primary  tau variant
+2017-18      160    0.9871        0.5458       7.0765       7.2287
+2018-19      149    0.9860        0.5584       6.5462       6.8404
+2019-20      136    0.9899        0.4796       6.1570       6.4144
+2020-21      136    0.9852        0.6386       7.3959       7.4080
+2021-22      150    0.9899        0.5727       6.1447       6.2388
+2022-23      153    0.9906        0.5519       6.6780       6.7891
+2023-24      146    0.9869        0.5511       5.9883       5.9733
+2024-25      159    0.9880        0.6642       6.6547       6.6505
+mean spearman 0.9879 | mean abs diff/100 0.5703
+  comparison   model  pairs  pooled tau  r raw  r shrunk
+12 ft cutoff primary    744       6.593  0.540     0.561
+12 ft cutoff variant    744       6.708  0.529     0.550
+ACTION_TYPE: calibration slopes 0.945 to 0.972; no recalibration
+
+(c) ACTION_TYPE vs primary, players with >= 300 shots under both
+ season  players  spearman  abs diff/100  tau primary  tau variant
+2017-18      165    0.9763        0.8790       6.9992       7.3022
+2018-19      157    0.9732        0.6909       6.4583       6.5295
+2019-20      141    0.9853        0.5033       6.0467       6.1136
+2020-21      143    0.9950        0.3715       7.5728       7.5993
+2021-22      158    0.9970        0.2488       6.4675       6.4337
+2022-23      162    0.9985        0.1327       6.6733       6.6837
+2023-24      156    0.9902        0.3745       6.2133       6.3485
+2024-25      168    0.9910        0.5293       6.9712       7.1510
+mean spearman 0.9883 | mean abs diff/100 0.4662
+ comparison   model  pairs  pooled tau  r raw  r shrunk
+ACTION_TYPE primary    794       6.687  0.547     0.565
+ACTION_TYPE variant    794       6.788  0.547     0.563
+
+All variant comparisons: same players and pairs within each comparison
+  comparison   model  pairs  pooled tau  r raw  r shrunk
+ 8 ft cutoff primary    794       6.687  0.547     0.565
+ 8 ft cutoff variant    794       6.716  0.561     0.579
+12 ft cutoff primary    744       6.593  0.540     0.561
+12 ft cutoff variant    744       6.708  0.529     0.550
+ ACTION_TYPE primary    794       6.687  0.547     0.565
+ ACTION_TYPE variant    794       6.788  0.547     0.563

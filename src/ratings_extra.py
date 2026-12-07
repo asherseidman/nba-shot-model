@@ -214,12 +214,18 @@ def compare(primary, variant, name):
     print(f"mean spearman {table['spearman'].mean():.4f} | mean abs diff/100 "
           f"{table['abs diff/100'].mean():.4f}")
 
+    footer, pair_keys = [], []
     for which, source in [("primary", primary), ("variant", variant)]:
         members = source.merge(both[keys], on=keys)
         pairs = yearly_pairs(members, 0)  # membership already applied
-        print(f"{which}: pooled tau {np.sqrt(pooled_tau2(*inputs[which])) * 100:.3f} | "
-              f"year-over-year r raw {pairs['raw_1'].corr(pairs['raw_2']):.3f}, "
-              f"shrunk {pairs['shrunk_1'].corr(pairs['shrunk_2']):.3f} ({len(pairs)} pairs)")
+        pair_keys.append(set(zip(pairs["pair"], pairs["PLAYER_ID"])))
+        footer.append({"comparison": name, "model": which, "pairs": len(pairs),
+                       "pooled tau": np.sqrt(pooled_tau2(*inputs[which])) * 100,
+                       "r raw": pairs["raw_1"].corr(pairs["raw_2"]),
+                       "r shrunk": pairs["shrunk_1"].corr(pairs["shrunk_2"])})
+    assert pair_keys[0] == pair_keys[1], "primary and variant pairs differ"
+    print(pd.DataFrame(footer).to_string(index=False, float_format="%.3f"))
+    return footer
 
 
 def main():
@@ -238,13 +244,16 @@ def main():
 
     print()
     primary = rate_all(base)
+    footers = []
     for name, feet in [("8 ft cutoff", 8), ("12 ft cutoff", 12), ("ACTION_TYPE", 10)]:
         shots = load_scope(feet)
         X = build_features(shots)
         if name == "ACTION_TYPE":
             X = X.join(action_features(shots))
         shots["p"] = expected_values(shots, X, name)
-        compare(primary, rate_all(shots), name)
+        footers += compare(primary, rate_all(shots), name)
+    print("\nAll variant comparisons: same players and pairs within each comparison")
+    print(pd.DataFrame(footers).to_string(index=False, float_format="%.3f"))
 
 
 if __name__ == "__main__":
