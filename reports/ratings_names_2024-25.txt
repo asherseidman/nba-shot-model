@@ -1,0 +1,52 @@
+2024-25 shot-making ratings, 168 players with >= 300 shots from 10 to 35 ft.
+Units: points per 100 in-scope shots relative to the season's all-shot mean.
+mu_hat (typical qualifier) = +2.13
+
+Top 15 by posterior mean
+ rank                    name  shots  raw mean  post mean  post sd  vs typical
+    1               Ty Jerome    367     27.88      15.34     4.87       13.20
+    2            Kevin Durant    824     19.07      14.51     3.62       12.37
+    3            Nikola Jokić    467     23.57      14.45     4.55       12.32
+    4             Zach LaVine    767     18.41      13.24     3.93       11.11
+    5        Payton Pritchard    680     17.54      11.84     4.24        9.70
+    6           Stephen Curry    928     14.58      10.94     3.77        8.80
+    7            Luke Kennard    343     20.10      10.73     5.03        8.60
+    8              Sam Hauser    433     18.39      10.49     4.86        8.36
+    9           Malik Beasley    864     14.18      10.37     3.92        8.23
+   10       Tyrese Haliburton    749     13.97      10.10     3.98        7.97
+   11         Harrison Barnes    384     18.76      10.10     5.03        7.97
+   12                AJ Green    401     17.95      10.02     4.94        7.89
+   13          Darius Garland    774     13.41       9.88     3.90        7.75
+   14 Shai Gilgeous-Alexander    933     11.90       9.50     3.46        7.36
+   15          Taurean Prince    369     17.28       9.31     5.06        7.18
+
+Bottom 15 by posterior mean
+ rank              name  shots  raw mean  post mean  post sd  vs typical
+  154      Franz Wagner    506    -10.88      -5.52     4.47       -7.65
+  155   Dejounte Murray    320    -13.52      -5.64     4.94       -7.78
+  156  D'Angelo Russell    460    -13.04      -6.23     4.67       -8.36
+  157    Scottie Barnes    551    -11.09      -6.30     4.20       -8.43
+  158      Keon Johnson    452    -14.06      -6.44     4.78       -8.57
+  159         Ryan Dunn    301    -18.85      -6.79     5.28       -8.93
+  160      Terry Rozier    384    -15.82      -6.84     4.93       -8.97
+  161         Alex Sarr    440    -15.84      -7.57     4.73       -9.70
+  162     Miles Bridges    519    -15.70      -8.00     4.58      -10.13
+  163 Russell Westbrook    391    -18.19      -8.30     4.86      -10.44
+  164    Alperen Sengun    314    -17.29      -8.39     4.72      -10.52
+  165        Kyle Kuzma    413    -18.36      -8.68     4.79      -10.82
+  166   Kelly Oubre Jr.    300    -23.25      -8.98     5.23      -11.11
+  167    Stephon Castle    462    -19.03      -9.75     4.62      -11.88
+  168   Bilal Coulibaly    321    -26.09     -11.18     5.07      -13.31
+
+10 largest moves under the ACTION_TYPE variant (rank change: positive = moves up)
+             name  post mean  variant  change  rank  variant rank  rank change
+       Trae Young       1.52     3.69    2.17    91            65           26
+Tyrese Haliburton      10.10    12.18    2.08    10             7            3
+  Anthony Edwards       5.15     7.09    1.94    51            32           19
+      Zach LaVine      13.24    15.05    1.81     4             2            2
+     Jayson Tatum      -2.21    -0.51    1.70   132           115           17
+    Stephen Curry      10.94    12.50    1.57     6             5            1
+      Bam Adebayo      -0.11    -1.63   -1.52   111           127          -16
+      Luka Dončić       2.44     3.94    1.50    79            62           17
+     Jamal Murray       7.73     9.22    1.49    28            17           11
+     James Harden       0.07     1.55    1.48   108            91           17
