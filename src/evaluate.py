@@ -1,5 +1,7 @@
 """Evaluation helpers for shot-make probability models."""
 
+import re
+
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
@@ -16,6 +18,10 @@ def score_predictions(y_true, y_pred, y_train) -> dict:
 
     The baseline predicts the make rate of y_train for every shot. Pass the
     training outcomes so the baseline never sees the data being scored.
+
+    Cross-validation caveat: when scoring oof_predictions with y_train equal
+    to y_true, the league rate includes the rows being scored, so the baseline
+    is slightly optimistic compared with the out-of-fold model.
     """
     baseline = np.full(len(y_true), np.mean(y_train))
     return {
@@ -86,6 +92,12 @@ def oof_predictions(model, X, y, groups, n_splits: int = 5) -> np.ndarray:
     return preds
 
 
+def _is_season(label) -> bool:
+    """True for labels like "2025-26" whose two years are consecutive."""
+    match = isinstance(label, str) and re.fullmatch(r"(\d{4})-(\d{2})", label)
+    return bool(match) and (int(match[1]) + 1) % 100 == int(match[2])
+
+
 def time_split(seasons, holdout: str = HOLDOUT_SEASON):
     """Return (train_idx, test_idx) row positions for a season holdout.
 
@@ -93,8 +105,11 @@ def time_split(seasons, holdout: str = HOLDOUT_SEASON):
     """
     seasons = pd.Series(seasons)
     # Only "YYYY-YY" labels are guaranteed to sort correctly as strings.
-    if not seasons.str.fullmatch(r"\d{4}-\d{2}", na=False).all():
-        raise ValueError('season labels must all look like "2025-26"')
+    bad = [s for s in [*seasons.unique(), holdout] if not _is_season(s)]
+    if bad:
+        raise ValueError(
+            f'unknown season label(s) {bad[:5]}: expected the form "2025-26"'
+        )
     if holdout >= LIVE_SEASON:
         raise ValueError(f"{holdout} is the live season or later")
 

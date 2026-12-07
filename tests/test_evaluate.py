@@ -134,6 +134,28 @@ def test_time_split_defaults_to_2025_26_and_drops_later_seasons():
     assert list(test_idx) == [0, 4]
 
 
+def test_time_split_default_holdout_guarantees():
+    # Every season from 2015-16 through the live 2026-27, in shuffled order.
+    labels = [f"{year}-{(year + 1) % 100:02d}" for year in range(2015, 2027)]
+    seasons = np.random.default_rng(0).permutation(np.repeat(labels, 20))
+
+    train_idx, test_idx = evaluate.time_split(seasons)
+
+    assert all(s < "2025-26" for s in seasons[train_idx])
+    assert set(seasons[train_idx]) == set(labels[:-2])
+    assert set(seasons[test_idx]) == {"2025-26"}
+    assert set(train_idx).isdisjoint(test_idx)
+    assert "2026-27" not in seasons[np.concatenate([train_idx, test_idx])]
+
+
+@pytest.mark.parametrize("bad", ["Unknown", "2025", "2025/26", "2025-27"])
+def test_time_split_names_an_unknown_season_label(bad):
+    with pytest.raises(ValueError, match=f"unknown season label.*{bad}"):
+        evaluate.time_split(["2024-25", bad, "2025-26"])
+    with pytest.raises(ValueError, match=f"unknown season label.*{bad}"):
+        evaluate.time_split(["2024-25", "2025-26"], holdout=bad)
+
+
 def test_time_split_accepts_an_earlier_holdout():
     train_idx, test_idx = evaluate.time_split(SEASONS, holdout="2024-25")
 
@@ -147,8 +169,7 @@ def test_time_split_accepts_an_earlier_holdout():
         (["2023-24"], "2025-26", "no rows for holdout"),
         (["2025-26"], "2025-26", "no seasons before"),
         (["2024-25", "2026-27"], "2026-27", "live season"),
-        (["2024-25", "2025"], "2025-26", "season labels"),
-        (["2024-25", None, "2025-26"], "2025-26", "season labels"),
+        (["2024-25", None, "2025-26"], "2025-26", "unknown season label"),
     ],
 )
 def test_time_split_rejects_bad_input(seasons, holdout, message):
