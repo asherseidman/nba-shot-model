@@ -163,6 +163,19 @@ def test_time_split_accepts_an_earlier_holdout():
     assert list(test_idx) == [3]
 
 
+def test_time_split_validation_season_never_touches_2025_26():
+    labels = [f"{year}-{(year + 1) % 100:02d}" for year in range(2015, 2027)]
+    seasons = np.random.default_rng(0).permutation(np.repeat(labels, 20))
+
+    train_idx, test_idx = evaluate.time_split(seasons, holdout="2024-25")
+
+    assert set(seasons[train_idx]) == set(labels[:-3])  # 2015-16 ... 2023-24
+    assert set(seasons[test_idx]) == {"2024-25"}
+    used = seasons[np.concatenate([train_idx, test_idx])]
+    assert "2025-26" not in used
+    assert "2026-27" not in used
+
+
 @pytest.mark.parametrize(
     "seasons, holdout, message",
     [
