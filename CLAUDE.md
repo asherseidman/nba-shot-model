@@ -42,6 +42,17 @@ An expected-points model for NBA shots, built from shot location and shot type u
 ## Rating scope (fixed before any ratings exist)
 - Rating scope: primary ratings use shots with SHOT_DISTANCE >= 10 ft and <= 35 ft, 2017-18 onward, location and shot value only. Sensitivity: cutoffs at 8 and 12 ft; a home-team term. Shots under 10 ft are analyzed separately and descriptively, with coarse label groups, and are not ranked. Reason: location alone cannot distinguish dunks from tips at the rim, and the (0,0) recording change alters that across 2019-20 to 2020-21.
 
+## Ratings design
+Ratings design, fixed before any ratings exist (amends the earlier rating-scope entry):
+- Scope: 2017-18 through 2024-25, 10 <= SHOT_DISTANCE <= 35. Features: SHOT_DISTANCE, abs(LOC_X), LOC_Y, is_three, shot angle. No ACTION_TYPE and no player, team, or arena terms. Shots under 10 ft are not ranked.
+- Expected values: fit within each season. Out-of-fold predictions use folds grouped by PLAYER_ID (10 folds, fixed seed). Primary model: capped LightGBM with the make_models settings. Sensitivities: the spline logistic model, and folds grouped by GAME_ID.
+- Residual per shot: points minus value * p_oof (value 3 for threes, else 2). Rating: mean residual per shot, centered on the season's league mean.
+- Shrinkage: normal-normal empirical Bayes toward zero, with sampling variance value^2 * p * (1 - p) per shot, tau^2 by DerSimonian-Laird. Report posterior mean and sd.
+- Minimum: a rating is displayed only for players with >= 300 in-scope shots in that season.
+- Validation, fixed before results: (a) split-half reliability by odd/even games; (b) year-over-year correlation of raw and shrunken ratings for consecutive seasons, players with >= 300 in-scope shots in both (sensitivity 150), with 2019-20 to 2020-21 reported separately; (c) compare within-season tau^2 with the covariance of consecutive-season ratings; (d) mean residual by season and band. If ratings do not persist, report that plainly.
+- Arena: the home-team term is dropped. Arena mean residuals correlate 0.81 across consecutive seasons at 0-3 ft but 0.19-0.33 at 10 ft and beyond, and a home team's own players supply about half its arena's shots, so a term would absorb real shot-making. Replaced by a permutation benchmark (shuffle home-team labels across games within a season).
+- 2025-26 enters only through --final, after all rules are fixed. The two location diagnostics need --final options and must be run on 2025-26 first.
+
 ## ACTION_TYPE rules
 - Design decision, made before any label diagnostics were run: the primary rating model excludes ACTION_TYPE, because its labels are assigned by scorers and we cannot verify they are independent of the shot's outcome. A variant including the coarse groups is a sensitivity analysis only. The earlier 2-point veto rule was withdrawn before any results existed, because it cannot distinguish outcome-dependent labeling from labels that honestly describe easier or harder shots.
 - label_diagnostics.py and the ACTION_TYPE forecasting ablation are descriptive; no decision depends on their results. For the sensitivity analysis, report the rank correlation of ratings with and without ACTION_TYPE and the players whose ratings move most.
