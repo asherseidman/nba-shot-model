@@ -37,6 +37,11 @@ An expected-points model for NBA shots, built from shot location and shot type u
 ## Recording breaks
 - Recording breaks, descriptive only, no cause claimed: (1) between 2016-17 and 2017-18, dunks recorded at 0 ft fall from 97% to 44%; (2) between 2019-20 and 2020-21, shots at exactly (0,0) rise from 0.03% to 2.67%. Distance bands are not comparable across these breaks, so cross-season changes in band make rates are not read as changes in finishing. The window comparison is confounded with the breaks; do not describe it as drift. Ratings are fit within each season and use 2017-18 onward. At --final, run the location-break diagnostics on 2025-26 and report them; no rule changes based on them.
 
+- Descriptive only, no cause claimed: From 2020-21, about 2.7% of shots sit at (0,0), spread across all home teams and 93-98% of games. About 82% carry tip or putback labels, with a make rate near 63%. The count of tip/putback shots at 0 ft is similar before and after (about 4,610 in 2019-20 vs 4,640 in 2020-21 including (0,0)). Mean dunk SHOT_DISTANCE varies by home arena (0.45-2.88 ft in 2024-25).
+
+## Rating scope (fixed before any ratings exist)
+- Rating scope: primary ratings use shots with SHOT_DISTANCE >= 10 ft and <= 35 ft, 2017-18 onward, location and shot value only. Sensitivity: cutoffs at 8 and 12 ft; a home-team term. Shots under 10 ft are analyzed separately and descriptively, with coarse label groups, and are not ranked. Reason: location alone cannot distinguish dunks from tips at the rim, and the (0,0) recording change alters that across 2019-20 to 2020-21.
+
 ## ACTION_TYPE rules
 - Design decision, made before any label diagnostics were run: the primary rating model excludes ACTION_TYPE, because its labels are assigned by scorers and we cannot verify they are independent of the shot's outcome. A variant including the coarse groups is a sensitivity analysis only. The earlier 2-point veto rule was withdrawn before any results existed, because it cannot distinguish outcome-dependent labeling from labels that honestly describe easier or harder shots.
 - label_diagnostics.py and the ACTION_TYPE forecasting ablation are descriptive; no decision depends on their results. For the sensitivity analysis, report the rank correlation of ratings with and without ACTION_TYPE and the players whose ratings move most.
