@@ -128,6 +128,26 @@ def test_shrink_requires_mu():
         shrinkage.shrink([1.0], [1.0], 3.0)
 
 
+@pytest.mark.parametrize(
+    "weights, expected",
+    [
+        ("random_effects", (0 / 2 + 6 / 4) / (1 / 2 + 1 / 4)),  # 1 / (1 + var)
+        ("fixed", (0 / 1 + 6 / 3) / (1 / 1 + 1 / 3)),  # 1 / var
+        ("unweighted", 3.0),
+    ],
+)
+def test_estimate_mu_matches_hand_computation(weights, expected):
+    result = shrinkage.estimate_mu([0.0, 6.0], [1.0, 3.0], 1.0, weights=weights)
+
+    assert result == pytest.approx(expected)
+
+
+def test_estimate_mu_defaults_to_random_effects_and_rejects_unknown_weights():
+    assert shrinkage.estimate_mu([0.0, 6.0], [1.0, 3.0], 1.0) == pytest.approx(2.0)
+    with pytest.raises(ValueError, match="weights"):
+        shrinkage.estimate_mu([0.0, 6.0], [1.0, 3.0], 1.0, weights="random")
+
+
 def test_implied_reliability_matches_hand_computation():
     result = shrinkage.implied_reliability([1.0, 3.0], tau2=1.0)
 
@@ -191,8 +211,7 @@ def test_shrunken_ratings_beat_raw_ratings(tau):
 def test_weighted_mean_target_beats_zero_when_population_mean_is_not_zero(tau):
     gain = []
     for skill, table, tau2 in replications(tau, mu=0.02):
-        weights = 1 / (table["sampling_var"] + tau2)
-        target = np.average(table["mean"], weights=weights)
+        target = shrinkage.estimate_mu(table["mean"], table["sampling_var"], tau2)
         mse_zero = np.mean((quiet_shrink(table, tau2, 0.0)[0] - skill) ** 2)
         mse_target = np.mean((quiet_shrink(table, tau2, target)[0] - skill) ** 2)
         gain.append(mse_zero - mse_target)
@@ -243,3 +262,41 @@ def test_implied_reliability_matches_split_half():
         gap.append(implied.mean() - corrected)
 
     assert abs(np.mean(gap)) < Z * mc_se(gap)
+
+
+MU_REPS = 4000
+
+
+@lru_cache(maxsize=None)
+def mu_estimates(tau, weights, mu=0.02, players=150):
+    """estimate_mu over many seasons where shot volume is independent of skill.
+
+    Draws player means directly (skill plus normal noise), which is much faster
+    than simulating shots. 1.4 is a typical per-shot variance.
+    """
+    rng = np.random.default_rng([SEED, players])
+    out = []
+    for _ in range(MU_REPS):
+        var = 1.4 / rng.integers(150, 1501, players)
+        mean = rng.normal(mu, tau, players) + rng.normal(0, np.sqrt(var))
+        tau2 = shrinkage.estimate_tau2(mean, var)
+        out.append(shrinkage.estimate_mu(mean, var, tau2, weights=weights))
+    return np.array(out)
+
+
+@pytest.mark.parametrize("weights", ["random_effects", "fixed", "unweighted"])
+@pytest.mark.parametrize("tau", [0.02, 0.05])
+def test_estimate_mu_is_unbiased_when_volume_is_independent_of_skill(tau, weights):
+    estimates = mu_estimates(tau, weights)
+
+    assert abs(estimates.mean() - 0.02) < Z * mc_se(estimates)
+
+
+@pytest.mark.parametrize("tau", [0.02, 0.05])
+def test_random_effects_mu_has_lower_variance_than_unweighted(tau):
+    # Both are unbiased, so squared error measures variance. Same draws for both.
+    gain = (mu_estimates(tau, "unweighted") - 0.02) ** 2 - (
+        mu_estimates(tau, "random_effects") - 0.02
+    ) ** 2
+
+    assert gain.mean() > Z * mc_se(gain)

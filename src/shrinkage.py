@@ -53,6 +53,25 @@ def estimate_tau2(mean, sampling_var):
     return float(max(0.0, excess / (w.sum() - np.sum(w**2) / w.sum())))
 
 
+def estimate_mu(mean, sampling_var, tau2, weights="random_effects"):
+    """Population mean of skill: a weighted average of the players' means.
+
+    weights: "random_effects" 1/(tau2 + sampling_var), "fixed" 1/sampling_var,
+    or "unweighted" (every player counts equally).
+    """
+    mean = np.asarray(mean, dtype=float)
+    sampling_var = np.asarray(sampling_var, dtype=float)
+    if weights == "random_effects":
+        w = 1 / (tau2 + sampling_var)
+    elif weights == "fixed":
+        w = 1 / sampling_var
+    elif weights == "unweighted":
+        w = np.ones_like(mean)
+    else:
+        raise ValueError(f"unknown weights: {weights!r}")
+    return float(np.average(mean, weights=w))
+
+
 def implied_reliability(sampling_var, tau2):
     """Per player: the share of rating variance that is skill, not noise.
 
