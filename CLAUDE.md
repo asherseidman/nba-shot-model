@@ -25,3 +25,7 @@ An expected-points model for NBA shots, built from shot location and shot type u
 
 ## Data rules
 - 2025-26 is the holdout season. 2026-27 is live and partial: never use it for training or validation metrics.
+- Shots in the Backcourt zone or missing location are excluded (see src/build_dataset.py). Do not state a cause for the 2025-26 heave decline until it is sourced.
+
+## Open questions
+- ACTION_TYPE labels drift across seasons (plain "Jump Shot" falls from about 47% of shots in 2015-16 to 29% in 2025-26). Test its effect with an ablation at the modeling stage.
