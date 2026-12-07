@@ -14,7 +14,7 @@ This section is a summary; the amendments are append-only and win if they differ
 - Sensitivities: p_recal, L(4, 500), game folds, other mu_hat weights, shrinkage toward 0, pooled tau, 8 and 12 ft cutoffs, coarse ACTION_TYPE groups; also movers vs stayers (descriptive).
 - Names: printed last and once, 2024-25 only (Amendments 4(d) and 6).
 - 2025-26 only through --final, after all rules are fixed; run the location diagnostics on it first.
-- UNRESOLVED before --final: Amendment 1 gates recalibration on whether a season's slope is outside [0.9, 1.1]; Amendment 4(c) words it as the slope interval. So far, neither the point-estimate reading nor an "interval entirely outside" reading triggers recalibration; an "any part of the interval outside" reading would have triggered it (7 of 8 seasons).
+- Recalibration gate: a season's point-estimate calibration slope outside [0.9, 1.1] (Amendments 1 and 7).
 
 ## Project
 An expected-points model for NBA shots, built from shot location and shot type using nba_api. Then shrinkage-adjusted shot-making ratings per player (actual points minus expected points, with empirical Bayes shrinkage), tested for year-over-year stability. Then player clustering and similarity search, and eventually a Streamlit app.
@@ -91,6 +91,8 @@ Amendment 5, written after ratings run 1 aggregates were seen and before any pla
 (d) The rule that names are printed last is unchanged.
 
 Amendment 6, written after run 2 aggregates were seen and before any name was printed. Display convention only; no estimand changes. Shrunken ratings are points per 100 in-scope shots relative to the season's all-shot mean, so a typical qualifier sits near mu_hat (about +2 to +3.5), not 0. Show two columns: posterior mean, and posterior mean minus mu_hat ('vs typical qualifier'); rank by the posterior mean. The names step prints once, for 2024-25 only: the top and bottom 15 by shrunken rating (name, in-scope shots, raw mean, posterior mean, posterior sd, vs typical qualifier), then the 10 players whose 2024-25 shrunken rating moves most under the ACTION_TYPE variant (rating and rank change). Names come from PLAYER_NAME in data/processed/shots.parquet joined on PLAYER_ID. No other season's names are printed. Any method change prompted by who appears is logged in CLAUDE.md as made after seeing names.
+
+Amendment 7, written after run 2 aggregates were seen. It clarifies wording; no result changes. Amendment 1 governs the recalibration gate: recalibrate when a season's point-estimate calibration slope is outside [0.9, 1.1], which is what the code does. Amendment 4(c)'s phrase 'slope interval fell outside' is read as the same rule. Point estimates ran 0.942 to 0.979, so no recalibration was applied. Under the reading 'any part of the interval outside', several seasons would have triggered it; p_recal (Spearman 0.9998 with the primary, mean absolute difference 0.04 per 100 shots) shows the choice is immaterial. This was noticed after seeing results.
 
 ## ACTION_TYPE rules
 - Design decision, made before any label diagnostics were run: the primary rating model excludes ACTION_TYPE, because its labels are assigned by scorers and we cannot verify they are independent of the shot's outcome. A variant including the coarse groups is a sensitivity analysis only. The earlier 2-point veto rule was withdrawn before any results existed, because it cannot distinguish outcome-dependent labeling from labels that honestly describe easier or harder shots.
