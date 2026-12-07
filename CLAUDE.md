@@ -7,7 +7,8 @@ An expected-points model for NBA shots, built from shot location and shot type u
 
 ## Modeling rules
 - Baseline logistic regression, then LightGBM.
-- Validate with GroupKFold by GAME_ID plus a time-based holdout (train on earlier seasons, test on the latest).
+- Group folds by GAME_ID in any cross-validation. Decisions across seasons (features, training window, distance cap, model choice) use 2024-25 as a validation season, with training through 2023-24. No model has been scored on or chosen using 2025-26. The distance cap was prompted by observing a drop in long-shot counts in 2025-26 (shot counts only, no model performance). Report 2025-26 once, at the end, with --final.
+- Decision rule, fixed before results: select the model with the best capped 2024-25 validation log loss; compare that model trained with vs. without the cap (max_shot_distance=35), both scored on the same <=35 ft shots; drop the cap only if the capped version is worse by more than 0.0005.
 - Never use player ID as a feature.
 - Evaluate with log loss, Brier score, and calibration plots, and compare against a league-average baseline.
 - Only rank players with at least 300 FGA.
@@ -29,3 +30,6 @@ An expected-points model for NBA shots, built from shot location and shot type u
 
 ## Open questions
 - ACTION_TYPE labels drift across seasons (plain "Jump Shot" falls from about 47% of shots in 2015-16 to 29% in 2025-26). Test its effect with an ablation at the modeling stage.
+
+## Code notes
+- Pandas groupby on category columns needs observed=True.

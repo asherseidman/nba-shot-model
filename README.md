@@ -9,6 +9,7 @@ In progress: building the data pipeline.
 ## Setup
 
 ```bash
+brew install libomp   # macOS only: OpenMP library required by LightGBM
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
