@@ -193,6 +193,7 @@ def load_expectations() -> pd.DataFrame:
     return shots
 
 
+# Duplicates the decile logic in ratings_expected.py; checked against its saved output for 2017-18 to 2024-25 to four decimals.
 def decile_table(shots) -> pd.DataFrame:
     """Same deciles as ratings_expected.py: cut on predicted p within each season."""
     decile = shots.groupby("season")["p_oof_player"].transform(
