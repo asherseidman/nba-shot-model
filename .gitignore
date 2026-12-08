@@ -6,3 +6,4 @@ __pycache__/
 pull.log
 .claude/worktrees/
 reports/*.png
+!app/data/
