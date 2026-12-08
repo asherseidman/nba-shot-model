@@ -67,6 +67,12 @@ def make_models() -> dict:
     }
 
 
+def describe_split(seasons, train_idx, test_idx) -> str:
+    """The seasons actually in the training and scored rows."""
+    train, scored = (", ".join(sorted(set(seasons.iloc[i]))) for i in (train_idx, test_idx))
+    return f"training seasons: {train} | scored season: {scored}"
+
+
 def run_setting(max_shot_distance, score_season, window):
     shots = load_modeling_table(max_shot_distance)
     X = build_features(shots)
@@ -74,6 +80,8 @@ def run_setting(max_shot_distance, score_season, window):
     train_idx, test_idx = time_split(shots["season"].astype(str),
                                    holdout=score_season, window=window)
     y_train, y_test = y.iloc[train_idx], y.iloc[test_idx]
+    if score_season == HOLDOUT_SEASON:
+        print(describe_split(shots["season"].astype(str), train_idx, test_idx))
 
     # Model 0: every shot gets the training seasons' make rate.
     start = time.perf_counter()
@@ -120,7 +128,8 @@ def run_setting(max_shot_distance, score_season, window):
 
 
 def parse_args(argv=None):
-    parser = argparse.ArgumentParser(description="Compare baseline shot models.")
+    parser = argparse.ArgumentParser(description="Compare baseline shot models.",
+                                     allow_abbrev=False)  # "--fin" must fail
     parser.add_argument("--final", action="store_true",
                         help=f"score {HOLDOUT_SEASON}; run once, at the end")
     parser.add_argument("--window", type=int, default=DEFAULT_WINDOW,

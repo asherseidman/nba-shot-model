@@ -1,6 +1,6 @@
 """Describe shots recorded at (0, 0) and how they are spread. No models.
 
-Reads seasons 2015-16 through 2024-25 only.
+Reads seasons 2015-16 through 2024-25; --final adds 2025-26.
 """
 
 import math
@@ -8,14 +8,17 @@ import math
 import numpy as np
 import pandas as pd
 
+from evaluate import HOLDOUT_SEASON
 from features import load_modeling_table
+from final_run import is_final
 
 SEASONS = [f"{y}-{str(y + 1)[-2:]}" for y in range(2015, 2025)]  # to 2024-25
+FINAL_SEASONS = SEASONS + [HOLDOUT_SEASON]
 GROUPS = ["dunk", "tip/putback", "layup", "other"]
 
 
-def load() -> pd.DataFrame:
-    shots = load_modeling_table(max_shot_distance=None, seasons=SEASONS)
+def load(seasons=SEASONS) -> pd.DataFrame:
+    shots = load_modeling_table(max_shot_distance=None, seasons=seasons)
     assert "HTM" in shots.columns, "HTM column is missing"
     label = shots["ACTION_TYPE"].astype(str).str.lower()
     at_origin = (shots["LOC_X"] == 0) & (shots["LOC_Y"] == 0)
@@ -33,11 +36,11 @@ def load() -> pd.DataFrame:
              label.str.contains("layup|finger roll")],
             GROUPS[:3], default=GROUPS[3]),
     })
-    assert set(df["season"]) == set(SEASONS), "unexpected seasons loaded"
+    assert set(df["season"]) == set(seasons), "unexpected seasons loaded"
     return df
 
 
-def print_origin_vs_zero_feet(df: pd.DataFrame):
+def print_origin_vs_zero_feet(df: pd.DataFrame, seasons=SEASONS):
     sets = {
         "at (0,0)": df[df["at_origin"]],
         "0 ft, not at (0,0)": df[(df["distance"] == 0) & ~df["at_origin"]],
@@ -49,7 +52,7 @@ def print_origin_vs_zero_feet(df: pd.DataFrame):
         share = pd.crosstab(subset["season"], subset["group"], normalize="index") * 100
         share = share.reindex(columns=GROUPS, fill_value=0).add_suffix(" %")
         print(f"\na. Shots {name}")
-        print(table.join(share).reindex(SEASONS).to_string(float_format="%.3f", na_rep="."))
+        print(table.join(share).reindex(seasons).to_string(float_format="%.3f", na_rep="."))
 
 
 def min_median_max(values: pd.Series) -> dict:
@@ -78,9 +81,10 @@ def print_concentration(df: pd.DataFrame):
     print(pd.DataFrame(rows).to_string(index=False, float_format="%.2f", na_rep="."))
 
 
-def main():
-    df = load()
-    print_origin_vs_zero_feet(df)
+def main(argv=None):
+    seasons = FINAL_SEASONS if is_final(argv) else SEASONS
+    df = load(seasons)
+    print_origin_vs_zero_feet(df, seasons)
     print_concentration(df)
 
     dunks = df[df["group"] == "dunk"]

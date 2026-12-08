@@ -1,7 +1,8 @@
 """Shrunken shot-making ratings and their validation. Player IDs only, no names.
 
 Design: "Ratings design" and Amendments 1-4 in CLAUDE.md.
-Reads 2017-18 through 2024-25 only. There is deliberately no --final.
+Reads 2017-18 through 2024-25. --final (Amendment 8) rates 2025-26 and joins it
+to the saved earlier ratings, which are read and never rewritten.
 Printed rating units are points per 100 shots.
 """
 
@@ -12,13 +13,18 @@ import pandas as pd
 from scipy.stats import spearmanr
 
 from diagnose_drift import distance_band
+from evaluate import HOLDOUT_SEASON
 from features import PROJECT_ROOT, build_features
-from ratings_expected import (BANDS, MIN_SHOTS, SEASONS, SEED, candidates,
+from final_run import is_final, refuse_existing, require_seasons
+from ratings_expected import (BANDS, FINAL_PATH, MIN_SHOTS, SEASONS, SEED, candidates,
                               load_in_scope, oof_probabilities, recalibrate)
 from shrinkage import (estimate_mu, estimate_tau2, implied_reliability,
                        player_summary, shrink, split_half_reliability)
 
 PROCESSED = PROJECT_ROOT / "data" / "processed"
+RATINGS_PATH = PROCESSED / "ratings.parquet"
+FINAL_RATINGS_PATH = PROCESSED / f"ratings_{HOLDOUT_SEASON}.parquet"
+ALL_SEASONS = SEASONS + [HOLDOUT_SEASON]
 LOW_MIN_SHOTS = 150
 N_BOOTSTRAP = 2000
 N_SIMULATIONS = 1000
@@ -67,9 +73,10 @@ def rate_season(df, p_col="p_oof_player", scheme="random_effects", tau2=None):
     return table, tau2, mu
 
 
-def build_ratings(shots):
+def build_ratings(shots, seasons=SEASONS, out_path=RATINGS_PATH):
+    """out_path=None computes without saving."""
     frames = []
-    for season in SEASONS:
+    for season in seasons:
         table, tau2, mu = rate_season(shots[shots["season"] == season])
         if tau2 == 0:
             print(f"{season}: no detectable spread in shot-making beyond sampling "
@@ -78,7 +85,8 @@ def build_ratings(shots):
                                    qualifies=table["n"] >= MIN_SHOTS))
     ratings = pd.concat(frames).reset_index()
     ratings = ratings.rename(columns={"mean": "raw"})
-    out_path = PROCESSED / "ratings.parquet"
+    if out_path is None:
+        return ratings
     tmp_path = out_path.with_suffix(".parquet.tmp")
     ratings.to_parquet(tmp_path, index=False)
     tmp_path.replace(out_path)
@@ -86,9 +94,9 @@ def build_ratings(shots):
     return ratings
 
 
-def print_schemes(shots):
+def print_schemes(shots, seasons=SEASONS):
     mu_rows, rank_rows = [], []
-    for season in SEASONS:
+    for season in seasons:
         df = shots[shots["season"] == season]
         shrunk, mus = {}, {"season": season}
         for scheme in SCHEMES:
@@ -120,10 +128,10 @@ def reliability_gap(a, b, n_a, n_b, v_a, v_b):
     return implied - spearman_brown, implied, r, spearman_brown
 
 
-def print_reliability(shots, ratings):
+def print_reliability(shots, ratings, seasons=SEASONS):
     rng = np.random.default_rng(SEED)
     rows = []
-    for season in SEASONS:
+    for season in seasons:
         df = shots[shots["season"] == season]
         resid = df["SHOT_MADE_FLAG"] * df["value"] - df["value"] * df["p_oof_player"]
         df = df.assign(residual=resid - resid.mean(),
@@ -155,13 +163,13 @@ def print_reliability(shots, ratings):
     print(pd.DataFrame(rows).to_string(index=False, float_format="%.3f"))
 
 
-def yearly_pairs(ratings, min_shots) -> pd.DataFrame:
+def yearly_pairs(ratings, min_shots, seasons=SEASONS) -> pd.DataFrame:
     """One row per player and consecutive-season pair meeting the minimum."""
     keep = ratings[ratings["n"] >= min_shots][["PLAYER_ID", "season", "raw", "shrunk"]]
     pairs = [keep[keep["season"] == first].merge(
                  keep[keep["season"] == second], on="PLAYER_ID", suffixes=("_1", "_2")
              ).assign(pair=first)
-             for first, second in zip(SEASONS, SEASONS[1:])]
+             for first, second in zip(seasons, seasons[1:])]
     return pd.concat(pairs, ignore_index=True)
 
 
@@ -183,7 +191,7 @@ def pooled_tau2(means, variances) -> float:
     return max(0.0, excess / scale)
 
 
-def stability_stats(counts, qualifiers, pair_sets) -> dict:
+def stability_stats(counts, qualifiers, pair_sets, seasons=SEASONS) -> dict:
     """Every pooled estimate, with each player repeated counts[player] times."""
     out, tau2, means, variances = {}, {}, [], []
     for season, q in qualifiers.items():
@@ -198,9 +206,15 @@ def stability_stats(counts, qualifiers, pair_sets) -> dict:
     for min_shots, pairs in pair_sets.items():
         w = counts[pairs["code"]]
         crossing = pairs["pair"] == CROSSING_PAIR
-        for group, mask in [("all 7 pairs", np.full(len(w), True)),
-                            ("6 within-regime", ~crossing),
-                            ("2019-20 to 2020-21", crossing)]:
+        n_pairs = len(seasons) - 1
+        # Whether 2025-26 shares a recording regime is not assumed in the label.
+        other = "within-regime" if seasons == SEASONS else "excl. 2019-20 pair"
+        groups = [(f"all {n_pairs} pairs", np.full(len(w), True)),
+                  (f"{n_pairs - 1} {other}", ~crossing),
+                  ("2019-20 to 2020-21", crossing)]
+        if HOLDOUT_SEASON in seasons:
+            groups.append(("2024-25 to 2025-26", pairs["pair"] == seasons[-2]))
+        for group, mask in groups:
             use = mask & (w > 0)
             for kind in ["raw", "shrunk"]:
                 out[f"r {kind} | {group} | >={min_shots}"] = weighted_corr(
@@ -208,7 +222,7 @@ def stability_stats(counts, qualifiers, pair_sets) -> dict:
 
             # Covariance of consecutive raw ratings vs within-season tau^2.
             cov_sum, tau_sum, total = 0.0, 0.0, 0.0
-            for first, second in zip(SEASONS, SEASONS[1:]):
+            for first, second in zip(seasons, seasons[1:]):
                 m = use & (pairs["pair"] == first)
                 if not m.any():
                     continue
@@ -224,23 +238,24 @@ def stability_stats(counts, qualifiers, pair_sets) -> dict:
     return out
 
 
-def print_stability(ratings):
+def print_stability(ratings, seasons=SEASONS):
     players = pd.Index(ratings["PLAYER_ID"].unique())
     ratings = ratings.assign(code=players.get_indexer(ratings["PLAYER_ID"]))
     qualifiers = {s: {c: g[c].to_numpy() for c in ["code", "raw", "sampling_var"]}
                   for s, g in ratings[ratings["qualifies"]].groupby("season")}
     pair_sets = {}
     for min_shots in [MIN_SHOTS, LOW_MIN_SHOTS]:
-        pairs = yearly_pairs(ratings, min_shots)
+        pairs = yearly_pairs(ratings, min_shots, seasons)
         pairs["code"] = players.get_indexer(pairs["PLAYER_ID"])
         pair_sets[min_shots] = {c: pairs[c].to_numpy() for c in
                                 ["code", "pair", "raw_1", "raw_2", "shrunk_1", "shrunk_2"]}
 
-    estimate = stability_stats(np.ones(len(players), dtype=int), qualifiers, pair_sets)
+    estimate = stability_stats(np.ones(len(players), dtype=int), qualifiers, pair_sets,
+                               seasons)
     rng = np.random.default_rng(SEED)
     draws = pd.DataFrame([
         stability_stats(np.bincount(rng.integers(0, len(players), len(players)),
-                                    minlength=len(players)), qualifiers, pair_sets)
+                                    minlength=len(players)), qualifiers, pair_sets, seasons)
         for _ in range(N_BOOTSTRAP)])
     table = pd.DataFrame({"estimate": pd.Series(estimate),
                           "ci_low": draws.quantile(0.025),
@@ -253,6 +268,8 @@ def print_stability(ratings):
         crossing = int((pairs["pair"] == CROSSING_PAIR).sum())
         print(f">={min_shots}: {len(pairs['pair'])} pairs, {len(np.unique(pairs['code']))} "
               f"players; {crossing} in 2019-20 to 2020-21")
+        if HOLDOUT_SEASON in seasons:
+            print(f"  {int((pairs['pair'] == seasons[-2]).sum())} in 2024-25 to 2025-26")
     print("\nYear-over-year correlations (player-clustered bootstrap)")
     print(table[table.index.str.startswith("r ")].to_string(float_format="%.3f"))
     print("\nCovariance of consecutive raw ratings vs within-season tau^2 "
@@ -301,7 +318,43 @@ def print_sensitivities(shots, ratings):
         print(wide.to_string(float_format="%.4f"))
 
 
-def main():
+def run_final():
+    """2025-26 ratings, reliability, stability, and the p_recal sensitivity."""
+    refuse_existing(FINAL_RATINGS_PATH)
+    season = [HOLDOUT_SEASON]
+    shots = pd.read_parquet(FINAL_PATH)
+    require_seasons(shots, season)
+    earlier = pd.read_parquet(RATINGS_PATH)
+    require_seasons(earlier, SEASONS)
+
+    versions = [("primary", "p_oof_player", FINAL_RATINGS_PATH)]
+    if not np.allclose(shots["p_oof_player"], shots["p_oof_raw"]):  # gate triggered
+        versions.append(("unrecalibrated", "p_oof_raw", None))
+    for label, column, out_path in versions:
+        print(f"\n===== {label} version =====")
+        df = shots.assign(p_oof_player=shots[column])
+        new = build_ratings(df, season, out_path)
+        q = new[new["qualifies"]]
+        tau2, mu = new[["tau2", "mu"]].iloc[0]
+        print(f"{HOLDOUT_SEASON}: {len(q)} qualifiers, tau {np.sqrt(tau2) * 100:.3f}, "
+              f"mu_hat {mu * 100:.3f} (points per 100 shots)")
+        print_schemes(df, season)  # Amendment 9(b)
+        print_band_residuals(df)  # Amendment 9(a)
+        print_reliability(df, new, season)
+        print_stability(pd.concat([earlier, new], ignore_index=True), ALL_SEASONS)
+
+    raw = shots["p_oof_raw"].to_numpy()
+    shots = shots.assign(p_recal=recalibrate(shots, raw, season))
+    base, other = (rate_season(shots, p_col=c)[0] for c in ["p_oof_raw", "p_recal"])
+    ids = base.index[base["n"] >= MIN_SHOTS]
+    a, b = base.loc[ids, "shrunk"], other.loc[ids, "shrunk"]
+    print(f"\np_recal vs unrecalibrated, {len(ids)} qualifiers: spearman "
+          f"{spearmanr(a, b).statistic:.4f}, abs diff/100 {(a - b).abs().mean() * 100:.4f}")
+
+
+def main(argv=None):
+    if is_final(argv):
+        return run_final()
     shots = load_shots()
     ratings = build_ratings(shots)
     print_schemes(shots)

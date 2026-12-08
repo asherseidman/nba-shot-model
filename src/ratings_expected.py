@@ -1,6 +1,8 @@
 """Out-of-fold make probabilities for in-scope shots. No ratings or shrinkage.
 
-Design: see "Ratings design" and "Amendment 1" in CLAUDE.md. Reads 2017-18 through 2024-25 only.
+Design: see "Ratings design" and "Amendment 1" in CLAUDE.md. Reads 2017-18 through 2024-25.
+--final (Amendment 8) reads 2025-26 alone, uses the spline without reselecting,
+and writes to a separate file.
 Output: data/processed/shot_expectations.parquet
 """
 
@@ -16,7 +18,9 @@ from sklearn.model_selection import GroupKFold
 
 from baseline import make_models
 from diagnose_drift import distance_band
+from evaluate import HOLDOUT_SEASON
 from features import PROJECT_ROOT, build_features, load_modeling_table
+from final_run import is_final, refuse_existing
 
 SEASONS = [f"{y}-{str(y + 1)[-2:]}" for y in range(2017, 2025)]  # to 2024-25
 MIN_FEET, MAX_FEET = 10, 35
@@ -32,12 +36,15 @@ BANDS = ["10-15 ft", "16+ ft two", "three"]
 N_PERMUTATIONS = 1000
 VARIANTS = ["player", "game"]  # which column the folds are grouped by
 OUT_PATH = PROJECT_ROOT / "data" / "processed" / "shot_expectations.parquet"
+FINAL_PATH = OUT_PATH.with_name(f"shot_expectations_{HOLDOUT_SEASON}.parquet")
+SAVE_COLUMNS = ["season", "GAME_ID", "GAME_EVENT_ID", "PLAYER_ID", "SHOT_MADE_FLAG",
+                "value", "p_oof_player", "p_oof_game", "model"]
 
 
-def load_in_scope() -> pd.DataFrame:
-    shots = load_modeling_table(MAX_FEET, seasons=SEASONS)
+def load_in_scope(seasons=SEASONS) -> pd.DataFrame:
+    shots = load_modeling_table(MAX_FEET, seasons=seasons)
     shots["season"] = shots["season"].astype(str)
-    assert set(shots["season"]) == set(SEASONS), "unexpected seasons loaded"
+    assert set(shots["season"]) == set(seasons), "unexpected seasons loaded"
     shots = shots[shots["SHOT_DISTANCE"] >= MIN_FEET].reset_index(drop=True)
     shots["GAME_ID"] = shots["GAME_ID"].astype(str)
     shots["value"] = np.where(
@@ -57,10 +64,11 @@ def candidates() -> dict:
     return models
 
 
-def oof_probabilities(shots, X, make_model, group_col, seed) -> np.ndarray:
+def oof_probabilities(shots, X, make_model, group_col, seed,
+                      seasons=SEASONS) -> np.ndarray:
     """Within each season, predict each shot from a model trained without its group."""
     p = np.full(len(shots), np.nan)
-    for season in SEASONS:
+    for season in seasons:
         rows = np.flatnonzero(shots["season"] == season)
         X_s, y_s = X.iloc[rows], shots["SHOT_MADE_FLAG"].iloc[rows]
         folds = GroupKFold(N_FOLDS, shuffle=True, random_state=seed)
@@ -110,11 +118,11 @@ def fit_logit_line(x, y, weights):
     raise RuntimeError("calibration fit did not converge")
 
 
-def slope_table(shots, p) -> pd.DataFrame:
+def slope_table(shots, p, seasons=SEASONS) -> pd.DataFrame:
     """Per-season calibration slope with a game-clustered bootstrap interval."""
     rng = np.random.default_rng(SEED)
     rows = []
-    for season in SEASONS:
+    for season in seasons:
         mask = (shots["season"] == season).to_numpy()
         x = logit(p[mask])
         y = shots["SHOT_MADE_FLAG"].to_numpy()[mask].astype(float)
@@ -132,25 +140,24 @@ def slope_table(shots, p) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
-def recalibrate(shots, p) -> np.ndarray:
+def recalibrate(shots, p, seasons=SEASONS) -> np.ndarray:
     """Within each season, refit intercept and slope on the logit scale."""
-    out = np.empty(len(p))
-    for season in SEASONS:
+    out = np.full(len(p), np.nan)
+    for season in seasons:
         mask = (shots["season"] == season).to_numpy()
         x = logit(p[mask])
         y = shots["SHOT_MADE_FLAG"].to_numpy()[mask].astype(float)
         a, b = fit_logit_line(x, y, np.ones(len(y)))
         out[mask] = expit(a + b * x)
+    assert not np.isnan(out).any(), "some shots were not recalibrated"
     return out
 
 
-def save_atomic(shots: pd.DataFrame):
-    columns = ["season", "GAME_ID", "GAME_EVENT_ID", "PLAYER_ID", "SHOT_MADE_FLAG",
-               "value", "p_oof_player", "p_oof_game", "model"]
-    tmp_path = OUT_PATH.with_suffix(".parquet.tmp")
+def save_atomic(shots: pd.DataFrame, path=OUT_PATH, columns=SAVE_COLUMNS):
+    tmp_path = path.with_suffix(".parquet.tmp")
     shots[columns].to_parquet(tmp_path, index=False)
-    tmp_path.replace(OUT_PATH)
-    print(f"\nsaved {len(shots):,} rows to {OUT_PATH}")
+    tmp_path.replace(path)
+    print(f"\nsaved {len(shots):,} rows to {path}")
 
 
 def points_residual(shots: pd.DataFrame, variant: str) -> pd.Series:
@@ -243,7 +250,31 @@ def print_arena_benchmark(shots: pd.DataFrame):
     print(pd.DataFrame(rows).to_string(index=False, float_format="%.2f"))
 
 
-def main():
+def run_final():
+    """2025-26: spline, player folds, Amendment 7 gate. No selection step."""
+    refuse_existing(FINAL_PATH)
+    seasons = [HOLDOUT_SEASON]
+    shots = load_in_scope(seasons)
+    raw = oof_probabilities(shots, build_features(shots), candidates()["S"],
+                            "PLAYER_ID", SEED, seasons)
+    slopes = slope_table(shots, raw, seasons)
+    print(f"{HOLDOUT_SEASON}: {len(shots):,} in-scope shots")
+    print("\nCalibration slope, spline logistic, before any recalibration")
+    print(slopes.to_string(index=False, float_format="%.3f"))
+    gated = not slopes["slope"].between(*SLOPE_RANGE).all()
+    p = recalibrate(shots, raw, seasons) if gated else raw
+    print(f"\ngate {SLOPE_RANGE}: "
+          f"{'triggered; recalibrated, both versions kept' if gated else 'not triggered'}")
+    shots["p_oof_player"], shots["p_oof_raw"] = p, raw
+    shots["model"] = "S + recalibration" if gated else "S"
+    columns = [c for c in SAVE_COLUMNS if c != "p_oof_game"]
+    columns += ["p_oof_raw", "SHOT_DISTANCE", "SHOT_TYPE"]  # for the band table
+    save_atomic(shots, FINAL_PATH, columns)
+
+
+def main(argv=None):
+    if is_final(argv):
+        return run_final()
     start = time.perf_counter()
     shots = load_in_scope()
     X = build_features(shots)

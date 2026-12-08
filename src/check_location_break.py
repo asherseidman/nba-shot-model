@@ -1,22 +1,26 @@
 """Describe how shot-location fields vary by season. No models.
 
-Reads seasons 2015-16 through 2024-25 only.
+Reads seasons 2015-16 through 2024-25; --final adds 2025-26.
 """
 
 import numpy as np
 import pandas as pd
 
+from evaluate import HOLDOUT_SEASON
 from features import load_modeling_table
+from final_run import is_final
 
 SEASONS = [f"{y}-{str(y + 1)[-2:]}" for y in range(2015, 2025)]  # to 2024-25
+FINAL_SEASONS = SEASONS + [HOLDOUT_SEASON]
 
 
-def main():
-    shots = load_modeling_table(max_shot_distance=None, seasons=SEASONS)
+def main(argv=None):
+    seasons = FINAL_SEASONS if is_final(argv) else SEASONS
+    shots = load_modeling_table(max_shot_distance=None, seasons=seasons)
     season = shots["season"].astype(str)
     label = shots["ACTION_TYPE"].astype(str)
     dist, x, y = shots["SHOT_DISTANCE"], shots["LOC_X"], shots["LOC_Y"]
-    assert set(season) == set(SEASONS), "unexpected seasons loaded"
+    assert set(season) == set(seasons), "unexpected seasons loaded"
 
     dunk = label.str.contains("Dunk")
     dunks = pd.DataFrame({

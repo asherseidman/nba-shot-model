@@ -1,6 +1,7 @@
 """Amendment 5: descriptive analyses. Aggregates only; no name column is used.
 
-Reads 2017-18 through 2024-25 only. There is deliberately no --final.
+Reads 2017-18 through 2024-25. --final (Amendment 8) reads 2025-26 alone: the
+Amendment 5(a) reliability table and the ACTION_TYPE sensitivity.
 """
 
 import numpy as np
@@ -8,11 +9,13 @@ import pandas as pd
 from scipy.special import logit
 from scipy.stats import spearmanr
 
+from evaluate import HOLDOUT_SEASON
 from features import build_features, load_modeling_table
-from ratings import (N_BOOTSTRAP, N_SIMULATIONS, PROCESSED, pooled_tau2, rate_season,
-                     reliability_gap, yearly_pairs)
-from ratings_expected import (MAX_FEET, MIN_SHOTS, SEASONS, SEED, SLOPE_RANGE, candidates,
-                              fit_logit_line, oof_probabilities, recalibrate)
+from final_run import is_final, require_seasons
+from ratings import (N_BOOTSTRAP, N_SIMULATIONS, PROCESSED, build_ratings, pooled_tau2,
+                     rate_season, reliability_gap, yearly_pairs)
+from ratings_expected import (FINAL_PATH, MAX_FEET, MIN_SHOTS, SEASONS, SEED, SLOPE_RANGE,
+                              candidates, fit_logit_line, oof_probabilities, recalibrate)
 from shrinkage import estimate_tau2, implied_reliability, player_summary
 
 PRIMARY_FEET = 10
@@ -22,8 +25,8 @@ GROUP_PATTERNS = [("dunk", "dunk"), ("hook", "hook"), ("layup", "layup|finger ro
                   ("floater", "floating"), ("fadeaway", "fadeaway|turnaround")]
 
 
-def load_scope(min_feet) -> pd.DataFrame:
-    shots = load_modeling_table(MAX_FEET, seasons=SEASONS)
+def load_scope(min_feet, seasons=SEASONS) -> pd.DataFrame:
+    shots = load_modeling_table(MAX_FEET, seasons=seasons)
     shots = shots[shots["SHOT_DISTANCE"] >= min_feet].reset_index(drop=True)
     shots = shots[["season", "GAME_ID", "GAME_EVENT_ID", "PLAYER_ID", "TEAM_ID",
                    "SHOT_MADE_FLAG", "SHOT_TYPE", "SHOT_DISTANCE", "LOC_X", "LOC_Y",
@@ -31,7 +34,7 @@ def load_scope(min_feet) -> pd.DataFrame:
     shots["season"] = shots["season"].astype(str)
     shots["GAME_ID"] = shots["GAME_ID"].astype(str)
     shots["value"] = np.where(shots["SHOT_TYPE"].astype(str).str.startswith("3PT"), 3, 2)
-    assert set(shots["season"]) == set(SEASONS), "unexpected seasons loaded"
+    assert set(shots["season"]) == set(seasons), "unexpected seasons loaded"
     return shots
 
 
@@ -45,26 +48,27 @@ def action_features(shots) -> pd.DataFrame:
     return pd.DataFrame(columns, index=shots.index)
 
 
-def expected_values(shots, X, name) -> np.ndarray:
+def expected_values(shots, X, name, seasons=SEASONS, return_raw=False):
     """Spline logistic, player folds, plus the Amendment 1 calibration gate."""
-    p = oof_probabilities(shots, X, candidates()["S"], "PLAYER_ID", SEED)
+    p = oof_probabilities(shots, X, candidates()["S"], "PLAYER_ID", SEED, seasons)
     slopes = []
-    for season in SEASONS:
+    for season in seasons:
         mask = (shots["season"] == season).to_numpy()
         y = shots["SHOT_MADE_FLAG"].to_numpy()[mask].astype(float)
         slopes.append(fit_logit_line(logit(p[mask]), y, np.ones(mask.sum()))[1])
     outside = any(not SLOPE_RANGE[0] <= s <= SLOPE_RANGE[1] for s in slopes)
     print(f"{name}: calibration slopes {min(slopes):.3f} to {max(slopes):.3f}; "
           f"{'recalibrated' if outside else 'no recalibration'}")
-    return recalibrate(shots, p) if outside else p
+    gated = recalibrate(shots, p, seasons) if outside else p
+    return (gated, p) if return_raw else gated
 
 
 # ---------------------------------------------------------------- (a)
 
-def print_reliability(shots, ratings):
+def print_reliability(shots, ratings, seasons=SEASONS):
     rng = np.random.default_rng(SEED)  # same draws as run 1
     rows = []
-    for season in SEASONS:
+    for season in seasons:
         df = shots[shots["season"] == season]
         resid = df["value"] * (df["SHOT_MADE_FLAG"] - df["p"])
         df = df.assign(residual=resid - resid.mean(), half=df["GAME_ID"].astype(int) % 2)
@@ -185,15 +189,15 @@ def print_movers(shots, ratings):
 
 # ---------------------------------------------------------------- (c)
 
-def rate_all(shots) -> pd.DataFrame:
+def rate_all(shots, seasons=SEASONS) -> pd.DataFrame:
     frames = []
-    for season in SEASONS:
+    for season in seasons:
         table, tau2, _ = rate_season(shots[shots["season"] == season], p_col="p")
         frames.append(table.assign(season=season, tau2=tau2))
     return pd.concat(frames).reset_index().rename(columns={"mean": "raw"})
 
 
-def compare(primary, variant, name):
+def compare(primary, variant, name, with_pairs=True):
     keys = ["season", "PLAYER_ID"]
     both = primary[primary["n"] >= MIN_SHOTS].merge(
         variant[variant["n"] >= MIN_SHOTS], on=keys, suffixes=("_primary", "_variant"))
@@ -214,6 +218,9 @@ def compare(primary, variant, name):
     print(f"mean spearman {table['spearman'].mean():.4f} | mean abs diff/100 "
           f"{table['abs diff/100'].mean():.4f}")
 
+    if not with_pairs:  # a single season has no consecutive pairs
+        return []
+
     footer, pair_keys = [], []
     for which, source in [("primary", primary), ("variant", variant)]:
         members = source.merge(both[keys], on=keys)
@@ -228,7 +235,37 @@ def compare(primary, variant, name):
     return footer
 
 
-def main():
+def run_final():
+    season = [HOLDOUT_SEASON]
+    saved = pd.read_parquet(FINAL_PATH)
+    require_seasons(saved, season)
+    base = load_scope(PRIMARY_FEET, season)
+    base = base.merge(saved[["GAME_ID", "GAME_EVENT_ID", "p_oof_player", "p_oof_raw"]],
+                      on=["GAME_ID", "GAME_EVENT_ID"], validate="one_to_one")
+    assert len(base) == len(saved), "shot keys do not match the saved file"
+
+    shots = load_scope(PRIMARY_FEET, season)
+    X = build_features(shots).join(action_features(shots))
+    gated, raw = expected_values(shots, X, "ACTION_TYPE", season, return_raw=True)
+
+    versions = [("primary", "p_oof_player", gated)]
+    if not (np.allclose(base["p_oof_player"], base["p_oof_raw"])
+            and np.allclose(gated, raw)):  # either gate triggered
+        versions.append(("unrecalibrated", "p_oof_raw", raw))
+    for label, column, variant_p in versions:
+        print(f"\n===== {label} version =====")
+        df = base.assign(p=base[column], p_oof_player=base[column])
+        print_reliability(df, build_ratings(df, season, out_path=None), season)
+        compare(rate_all(df, season), rate_all(shots.assign(p=variant_p), season),
+                "ACTION_TYPE", with_pairs=False)
+    # Amendment 9(c): no script saves variant ratings, so there is nothing to join.
+    print("\n2024-25 to 2025-26 year-over-year correlation under the ACTION_TYPE "
+          "variant: not computed, because its 2024-25 ratings are not saved on disk.")
+
+
+def main(argv=None):
+    if is_final(argv):
+        return run_final()
     base = load_scope(PRIMARY_FEET)
     saved = pd.read_parquet(PROCESSED / "shot_expectations.parquet")
     base = base.merge(saved[["GAME_ID", "GAME_EVENT_ID", "p_oof_player"]],
@@ -239,6 +276,7 @@ def main():
     base["p"] = base["p_oof_player"]
 
     ratings = pd.read_parquet(PROCESSED / "ratings.parquet")
+    require_seasons(ratings, SEASONS)
     print_reliability(base, ratings)
     print_movers(base, ratings)
 
