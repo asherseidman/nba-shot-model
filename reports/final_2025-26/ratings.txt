@@ -1,0 +1,88 @@
+
+===== primary version =====
+saved 570 player-seasons to /Users/asherseidman/Desktop/nba-shot-model/data/processed/ratings_2025-26.parquet
+2025-26: 161 qualifiers, tau 6.977, mu_hat 2.886 (points per 100 shots)
+
+mu_hat per 100 shots (random_effects is primary)
+ season  random_effects  fixed  unweighted  zero
+2025-26           2.886  3.553       2.499 0.000
+
+Spearman between rankings (RE random effects, FE 1/var, UW unweighted, 0 zero)
+ season   RE~FE   RE~UW    RE~0   FE~UW    FE~0    UW~0
+2025-26 0.99984 0.99987 0.99808 0.99963 0.99737 0.99854
+
+Mean residual per 100 shots by season and band
+band     10-15 ft  16+ ft two  three
+season                              
+2025-26     -0.14        0.40   0.02
+
+Split-half reliability and simulated null (gap = implied_half - spearman_brown)
+ season  players  half r  spearman_brown  implied_half    gap  null median  null p95 flag
+2025-26      161   0.347           0.515         0.393 -0.122       -0.151    -0.044   no
+
+tau (points per 100 shots), player bootstrap, 2,000 resamples
+             estimate  ci_low  ci_high
+tau 2017-18     6.999   5.562    8.185
+tau 2018-19     6.458   4.955    7.674
+tau 2019-20     6.047   4.265    7.354
+tau 2020-21     7.573   5.985    8.896
+tau 2021-22     6.467   5.197    7.542
+tau 2022-23     6.673   5.271    7.837
+tau 2023-24     6.213   4.938    7.286
+tau 2024-25     6.971   5.625    8.124
+tau 2025-26     6.977   5.650    8.083
+tau pooled      6.719   5.994    7.368
+
+Player-pair counts
+>=300: 906 pairs, 263 players; 105 in 2019-20 to 2020-21
+  112 in 2024-25 to 2025-26
+>=150: 1620 pairs, 460 players; 191 in 2019-20 to 2020-21
+  215 in 2024-25 to 2025-26
+
+Year-over-year correlations (player-clustered bootstrap)
+                                         estimate  ci_low  ci_high
+r raw | all 8 pairs | >=300                 0.544   0.472    0.604
+r shrunk | all 8 pairs | >=300              0.560   0.487    0.620
+r raw | 7 excl. 2019-20 pair | >=300        0.555   0.483    0.616
+r shrunk | 7 excl. 2019-20 pair | >=300     0.570   0.496    0.633
+r raw | 2019-20 to 2020-21 | >=300          0.452   0.294    0.583
+r shrunk | 2019-20 to 2020-21 | >=300       0.499   0.354    0.617
+r raw | 2024-25 to 2025-26 | >=300          0.523   0.374    0.645
+r shrunk | 2024-25 to 2025-26 | >=300       0.534   0.391    0.651
+r raw | all 8 pairs | >=150                 0.456   0.399    0.509
+r shrunk | all 8 pairs | >=150              0.501   0.444    0.554
+r raw | 7 excl. 2019-20 pair | >=150        0.468   0.408    0.523
+r shrunk | 7 excl. 2019-20 pair | >=150     0.512   0.451    0.567
+r raw | 2019-20 to 2020-21 | >=150          0.362   0.215    0.492
+r shrunk | 2019-20 to 2020-21 | >=150       0.432   0.305    0.539
+r raw | 2024-25 to 2025-26 | >=150          0.497   0.381    0.594
+r shrunk | 2024-25 to 2025-26 | >=150       0.522   0.422    0.607
+
+Covariance of consecutive raw ratings vs within-season tau^2 (per-shot units x 1e4)
+                                            estimate  ci_low  ci_high
+cov x1e4 | all 8 pairs | >=300                42.050  32.765   51.545
+tau^2 x1e4 | all 8 pairs | >=300              44.744  35.618   54.012
+cov / tau^2 | all 8 pairs | >=300              0.940   0.835    1.050
+cov x1e4 | 7 excl. 2019-20 pair | >=300       43.232  33.694   53.023
+tau^2 x1e4 | 7 excl. 2019-20 pair | >=300     44.454  35.262   53.605
+cov / tau^2 | 7 excl. 2019-20 pair | >=300     0.973   0.866    1.085
+cov x1e4 | 2019-20 to 2020-21 | >=300         33.034  17.855   48.384
+tau^2 x1e4 | 2019-20 to 2020-21 | >=300       46.955  31.741   62.381
+cov / tau^2 | 2019-20 to 2020-21 | >=300       0.704   0.449    0.938
+cov x1e4 | 2024-25 to 2025-26 | >=300         41.517  24.985   59.883
+tau^2 x1e4 | 2024-25 to 2025-26 | >=300       48.636  34.831   61.068
+cov / tau^2 | 2024-25 to 2025-26 | >=300       0.854   0.591    1.103
+cov x1e4 | all 8 pairs | >=150                44.891  36.860   53.316
+tau^2 x1e4 | all 8 pairs | >=150              44.802  35.690   54.149
+cov / tau^2 | all 8 pairs | >=150              1.002   0.872    1.187
+cov x1e4 | 7 excl. 2019-20 pair | >=150       46.411  37.967   55.088
+tau^2 x1e4 | 7 excl. 2019-20 pair | >=150     44.514  35.351   53.565
+cov / tau^2 | 7 excl. 2019-20 pair | >=150     1.043   0.908    1.236
+cov x1e4 | 2019-20 to 2020-21 | >=150         33.516  17.753   48.781
+tau^2 x1e4 | 2019-20 to 2020-21 | >=150       46.955  31.741   62.381
+cov / tau^2 | 2019-20 to 2020-21 | >=150       0.714   0.432    1.090
+cov x1e4 | 2024-25 to 2025-26 | >=150         59.526  40.227   81.044
+tau^2 x1e4 | 2024-25 to 2025-26 | >=150       48.636  34.831   61.068
+cov / tau^2 | 2024-25 to 2025-26 | >=150       1.224   0.840    1.768
+
+p_recal vs unrecalibrated, 161 qualifiers: spearman 0.9998, abs diff/100 0.0275

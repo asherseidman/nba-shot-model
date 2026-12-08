@@ -1,0 +1,30 @@
+training window: 3 season(s) before 2025-26
+training seasons: 2022-23, 2023-24, 2024-25 | scored season: 2025-26
+
+max_shot_distance = 35 ft | train 653,478 | 2025-26 scored 219,057
+                             model  log_loss   brier  seconds
+                 0. league average   0.69149 0.24917  0.00000
+  1. logistic: distance + is_three   0.66054 0.23396  0.10000
+2. logistic: all + distance spline   0.65169 0.22985  0.70000
+        3. LightGBM: all (untuned)   0.64895 0.22878  0.90000
+best: 3. LightGBM: all (untuned) -> /Users/asherseidman/Desktop/nba-shot-model/reports/calibration_2025-26_max35_w3.png
+training seasons: 2022-23, 2023-24, 2024-25 | scored season: 2025-26
+
+max_shot_distance = no cap | train 654,091 | 2025-26 scored 219,131
+                             model  log_loss   brier  seconds
+                 0. league average   0.69147 0.24916  0.00000
+  1. logistic: distance + is_three   0.66050 0.23394  0.10000
+2. logistic: all + distance spline   0.65164 0.22983  0.80000
+        3. LightGBM: all (untuned)   0.64894 0.22877  0.80000
+best: 3. LightGBM: all (untuned) -> /Users/asherseidman/Desktop/nba-shot-model/reports/calibration_2025-26_nocap_w3.png
+
+Like-for-like: all models scored on 2025-26 shots <= 35 ft
+                             model trained_with  holdout_shots  log_loss   brier
+                 0. league average        35 ft         219057   0.69149 0.24917
+                 0. league average       no cap         219057   0.69148 0.24917
+  1. logistic: distance + is_three        35 ft         219057   0.66054 0.23396
+  1. logistic: distance + is_three       no cap         219057   0.66053 0.23396
+2. logistic: all + distance spline        35 ft         219057   0.65169 0.22985
+2. logistic: all + distance spline       no cap         219057   0.65168 0.22984
+        3. LightGBM: all (untuned)        35 ft         219057   0.64895 0.22878
+        3. LightGBM: all (untuned)       no cap         219057   0.64894 0.22878

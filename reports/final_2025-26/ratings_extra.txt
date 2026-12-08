@@ -1,0 +1,14 @@
+ACTION_TYPE: calibration slopes 0.968 to 0.968; no recalibration
+
+===== primary version =====
+
+(a) Reliability in matching units: half r vs implied half; spearman_brown vs implied full
+ season  half r  implied half  spearman_brown  implied full    gap  null percentile  two-sided p
+2025-26   0.347         0.393           0.515         0.565 -0.122           67.500        0.650
+
+(c) ACTION_TYPE vs primary, players with >= 300 shots under both
+ season  players  spearman  abs diff/100  tau primary  tau variant
+2025-26      161    0.9948        0.4078       6.9766       7.1380
+mean spearman 0.9948 | mean abs diff/100 0.4078
+
+2024-25 to 2025-26 year-over-year correlation under the ACTION_TYPE variant: not computed, because its 2024-25 ratings are not saved on disk.

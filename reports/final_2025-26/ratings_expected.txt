@@ -1,0 +1,9 @@
+2025-26: 122,493 in-scope shots
+
+Calibration slope, spline logistic, before any recalibration
+ season  slope  ci_low  ci_high
+2025-26  0.979   0.909    1.049
+
+gate (0.9, 1.1): not triggered
+
+saved 122,493 rows to /Users/asherseidman/Desktop/nba-shot-model/data/processed/shot_expectations_2025-26.parquet
